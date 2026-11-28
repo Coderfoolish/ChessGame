@@ -1,3 +1,17 @@
 <resources>
     <string name="app_name">ChessGame</string>
+    <string name="white_turn">White to move</string>
+    <string name="black_turn">Black to move</string>
+    <string name="white_piece">White</string>
+    <string name="black_piece">Black</string>
+    <string name="piece_pawn">pawn</string>
+    <string name="piece_knight">knight</string>
+    <string name="piece_bishop">bishop</string>
+    <string name="piece_rook">rook</string>
+    <string name="piece_queen">queen</string>
+    <string name="piece_king">king</string>
+    <string name="empty_square_description">%1$s, empty</string>
+    <string name="piece_square_description">%1$s, %2$s %3$s</string>
+    <string name="legal_destination">Legal destination</string>
+    <string name="choose_promotion">Choose a promotion piece</string>
 </resources>
