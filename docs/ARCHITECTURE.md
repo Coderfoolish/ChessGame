@@ -29,4 +29,6 @@ ChessGame có một module Android Application là `:app`, khai báo trong [sett
 
 Ứng dụng hiện ở màn hình chào mừng. Package `game` đã có các kiểu `Square`, `Piece`, `Move`, `Position` và `GameState`. Gọi `GameState.initial()` để tạo thế cờ chuẩn với 32 quân và Trắng đi trước. Kiểm thử JVM đối chiếu cả 64 ô và dữ liệu đi kèm thế cờ ban đầu.
 
-Các dòng `ui/game` và `data/game` trong bảng trên mô tả thiết kế dự kiến. Luật di chuyển, lịch sử ván và kết quả ván cũng thuộc các bước tiếp theo. Xem [Hướng phát triển gameplay](GAMEPLAY_DESIGN.md) để biết luồng xử lý dự kiến.
+`ChessRules.legalMoves()` sinh nước đi cho bên tới lượt, kiểm tra vật cản và mô phỏng bàn cờ để loại các nước khiến vua bị chiếu. `ChessRules.play()` tạo trạng thái mới và đổi lượt khi nước đi hợp lệ. Nếu nước đi sai, hàm trả về trạng thái gốc. Bộ luật xử lý cả nhập thành, bắt tốt qua đường và phong cấp.
+
+Các dòng `ui/game` và `data/game` trong bảng trên mô tả thiết kế dự kiến. Lịch sử và kết quả ván thuộc các bước tiếp theo. Xem [Hướng phát triển gameplay](GAMEPLAY_DESIGN.md) để biết luồng xử lý dự kiến.

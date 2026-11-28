@@ -8,6 +8,8 @@ Ghi thay đổi đáng kể theo ngày, dùng định dạng `YYYY-MM-DD` và đ
 
 - Thêm mô hình ván cờ Kotlin và thế cờ chuẩn với Trắng đi trước.
 - Thêm kiểm thử JVM cho vị trí quân trên cả 64 ô và trạng thái ban đầu của ván.
+- Thêm bộ luật sinh và áp dụng nước đi hợp lệ, gồm kiểm tra vật cản, bắt quân, an toàn của vua, nhập thành, bắt tốt qua đường và phong cấp.
+- Thêm kiểm thử JVM cho quân bị ghim, các cách thoát chiếu và hành vi cập nhật trạng thái sau một nước đi.
 
 ## 2026-11-27
 
