@@ -31,9 +31,11 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.chessgame.R
+import com.example.chessgame.game.GameOutcome
 import com.example.chessgame.game.Piece
 import com.example.chessgame.game.PieceColor
 import com.example.chessgame.game.PieceType
@@ -61,13 +64,24 @@ private val BlackPiece = Color(0xFF201C19)
 @Composable
 fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val turn = state.game.position.sideToMove
+    val status = when (val outcome = state.game.outcome) {
+        GameOutcome.InProgress -> when (state.game.position.sideToMove) {
+            PieceColor.WHITE -> R.string.white_turn
+            PieceColor.BLACK -> R.string.black_turn
+        }
+        is GameOutcome.Checkmate -> when (outcome.winner) {
+            PieceColor.WHITE -> R.string.white_wins_checkmate
+            PieceColor.BLACK -> R.string.black_wins_checkmate
+        }
+        GameOutcome.Stalemate -> R.string.draw_stalemate
+    }
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(if (turn == PieceColor.WHITE) R.string.white_turn else R.string.black_turn),
+            text = stringResource(status),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
@@ -112,6 +126,7 @@ fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun ChessBoard(state: GameUiState, onSquareTapped: (Square) -> Unit, size: Dp) {
     val cellSize = size / 8
+    val enabled = state.game.outcome == GameOutcome.InProgress
     Surface(
         modifier = Modifier.size(size),
         shape = RoundedCornerShape(6.dp),
@@ -127,6 +142,7 @@ private fun ChessBoard(state: GameUiState, onSquareTapped: (Square) -> Unit, siz
                             piece = state.game.position[square],
                             isSelected = square == state.selectedSquare,
                             isTarget = square in state.legalTargets,
+                            enabled = enabled,
                             onClick = { onSquareTapped(square) },
                             cellSize = cellSize,
                             modifier = Modifier.weight(1f).fillMaxSize(),
@@ -144,6 +160,7 @@ private fun BoardCell(
     piece: Piece?,
     isSelected: Boolean,
     isTarget: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
     cellSize: Dp,
     modifier: Modifier = Modifier,
@@ -168,7 +185,7 @@ private fun BoardCell(
     Box(
         modifier = modifier
             .background(background)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = description
                 selected = isSelected

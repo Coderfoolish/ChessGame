@@ -13,6 +13,14 @@ Ghi thay đổi đáng kể theo ngày, dùng định dạng `YYYY-MM-DD` và đ
 - Thêm bàn cờ tương tác cho hai người chơi chung thiết bị, chỉ báo lượt, ô được chọn, đích hợp lệ và hộp thoại phong cấp.
 - Thêm kiểm thử ViewModel và kiểm thử Compose cho luồng chạm và đổi lượt.
 
+## 2026-11-29
+
+### Thêm mới
+
+- Xác định bên thắng khi chiếu hết và kết quả hòa khi bên tới lượt hết nước hợp lệ mà vua an toàn.
+- Hiển thị kết quả trên màn hình ván cờ và khóa bàn cờ khi ván kết thúc.
+- Kiểm thử nhập thành, thời hạn bắt tốt qua đường, luồng chọn quân phong cấp và kết thúc ván.
+
 ## 2026-11-27
 
 ### Thêm mới

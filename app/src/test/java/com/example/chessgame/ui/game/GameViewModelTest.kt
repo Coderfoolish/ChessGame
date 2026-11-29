@@ -1,5 +1,6 @@
 package com.example.chessgame.ui.game
 
+import com.example.chessgame.game.GameOutcome
 import com.example.chessgame.game.Piece
 import com.example.chessgame.game.PieceColor
 import com.example.chessgame.game.PieceType
@@ -7,6 +8,7 @@ import com.example.chessgame.game.Square
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GameViewModelTest {
@@ -50,6 +52,57 @@ class GameViewModelTest {
         viewModel.onSquareTapped(square("g1"))
         assertNull(state.selectedSquare)
         assertEquals(emptySet<Square>(), state.legalTargets)
+    }
+
+    @Test
+    fun promotionWaitsForAChoiceAndAppliesTheChosenPiece() {
+        play("a2", "a4")
+        play("h7", "h5")
+        play("a4", "a5")
+        play("h5", "h4")
+        play("a5", "a6")
+        play("h4", "h3")
+        play("a6", "b7")
+        play("h3", "g2")
+
+        val beforePromotion = state.game
+        play("b7", "a8")
+        assertSame(beforePromotion, state.game)
+        assertEquals(
+            setOf(PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT),
+            state.promotionMoves.map { it.promotion }.toSet(),
+        )
+
+        viewModel.onPromotionDismissed()
+        assertSame(beforePromotion, state.game)
+        assertEquals(square("b7"), state.selectedSquare)
+        viewModel.onSquareTapped(square("a8"))
+        viewModel.onPromotionSelected(PieceType.KNIGHT)
+
+        assertEquals(Piece(PieceColor.WHITE, PieceType.KNIGHT), state.game.position[square("a8")])
+        assertEquals(PieceColor.BLACK, state.game.position.sideToMove)
+        assertTrue(state.promotionMoves.isEmpty())
+    }
+
+    @Test
+    fun checkmateClearsSelectionAndIgnoresFurtherBoardTaps() {
+        play("f2", "f3")
+        play("e7", "e5")
+        play("g2", "g4")
+        play("d8", "h4")
+
+        val finished = state
+        assertEquals(GameOutcome.Checkmate(PieceColor.BLACK), state.game.outcome)
+        assertNull(state.selectedSquare)
+        assertEquals(emptySet<Square>(), state.legalTargets)
+
+        play("e2", "e4")
+        assertSame(finished, state)
+    }
+
+    private fun play(from: String, to: String) {
+        viewModel.onSquareTapped(square(from))
+        viewModel.onSquareTapped(square(to))
     }
 
     private fun square(name: String): Square = Square(name[0] - 'a', name[1] - '1')

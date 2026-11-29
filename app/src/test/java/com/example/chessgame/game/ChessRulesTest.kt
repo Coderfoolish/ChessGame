@@ -85,6 +85,21 @@ class ChessRulesTest {
     }
 
     @Test
+    fun enPassantIsAvailableOnlyInImmediateReplyToDoubleStep() {
+        val start = state("e1" to "K", "e5" to "P", "d7" to "p", "a8" to "k", sideToMove = PieceColor.BLACK)
+        val afterDoubleStep = ChessRules.play(start, move("d7", "d5"))
+        val capture = move("e5", "d6")
+
+        assertEquals(square("d6"), afterDoubleStep.position.enPassantTarget)
+        assertTrue(capture in ChessRules.legalMoves(afterDoubleStep.position, capture.from))
+
+        val afterKingMove = ChessRules.play(afterDoubleStep, move("e1", "d1"))
+        val whiteToMove = ChessRules.play(afterKingMove, move("a8", "b8"))
+        assertNull(whiteToMove.position.enPassantTarget)
+        assertSame(whiteToMove, ChessRules.play(whiteToMove, capture))
+    }
+
+    @Test
     fun castlingMovesRookAndRejectsAttackedTransitSquare() {
         val setup = arrayOf("e1" to "K", "h1" to "R", "a8" to "k")
         val rights = CastlingRights(true, false, false, false)
@@ -101,6 +116,22 @@ class ChessRulesTest {
     }
 
     @Test
+    fun blackQueensideCastlingRequiresAnUnattackedDestination() {
+        val rights = CastlingRights(false, false, false, true)
+        val setup = arrayOf("e1" to "K", "a8" to "r", "e8" to "k")
+        val open = state(*setup, rights = rights, sideToMove = PieceColor.BLACK)
+        val attacked = state(*setup, "c1" to "R", rights = rights, sideToMove = PieceColor.BLACK)
+        val castle = move("e8", "c8")
+
+        assertSame(attacked, ChessRules.play(attacked, castle))
+        val next = ChessRules.play(open, castle).position
+        assertEquals(Piece(PieceColor.BLACK, PieceType.KING), next[square("c8")])
+        assertEquals(Piece(PieceColor.BLACK, PieceType.ROOK), next[square("d8")])
+        assertNull(next[square("a8")])
+        assertFalse(next.castlingRights.blackQueenside)
+    }
+
+    @Test
     fun promotionRequiresOneOfFourPieceTypes() {
         val state = state("a1" to "K", "h8" to "k", "d7" to "P")
         val move = move("d7", "d8")
@@ -112,10 +143,41 @@ class ChessRulesTest {
         assertEquals(Piece(PieceColor.WHITE, PieceType.KNIGHT), next[move.to])
     }
 
+    @Test
+    fun lastMoveDistinguishesCheckmateFromStalemate() {
+        val start = state("c6" to "K", "b6" to "Q", "a8" to "k")
+
+        val mate = ChessRules.play(start, move("b6", "b7"))
+        assertEquals(GameOutcome.Checkmate(PieceColor.WHITE), mate.outcome)
+        assertTrue(ChessRules.legalMoves(mate.position).isEmpty())
+
+        val draw = ChessRules.play(start, move("b6", "c7"))
+        assertEquals(GameOutcome.Stalemate, draw.outcome)
+        assertTrue(ChessRules.legalMoves(draw.position).isEmpty())
+
+        val reply = move("a8", "a7")
+        assertSame(mate, ChessRules.play(mate, reply))
+        assertSame(draw, ChessRules.play(draw, reply))
+    }
+
+    @Test
+    fun promotionChoiceDeterminesWhetherTheGameEnds() {
+        val start = state("c6" to "K", "c7" to "P", "a7" to "k")
+        val advance = move("c7", "c8")
+
+        val queen = ChessRules.play(start, advance.copy(promotion = PieceType.QUEEN))
+        val knight = ChessRules.play(start, advance.copy(promotion = PieceType.KNIGHT))
+
+        assertEquals(GameOutcome.InProgress, start.outcome)
+        assertEquals(GameOutcome.Stalemate, queen.outcome)
+        assertEquals(GameOutcome.InProgress, knight.outcome)
+    }
+
     private fun state(
         vararg pieces: Pair<String, String>,
         rights: CastlingRights = CastlingRights(false, false, false, false),
         enPassantTarget: String? = null,
+        sideToMove: PieceColor = PieceColor.WHITE,
     ): GameState {
         val board = pieces.associate { (location, symbol) ->
             val color = if (symbol.single().isUpperCase()) PieceColor.WHITE else PieceColor.BLACK
@@ -130,7 +192,7 @@ class ChessRulesTest {
             }
             square(location) to Piece(color, type)
         }
-        return GameState(Position(board, PieceColor.WHITE, rights, enPassantTarget?.let(::square), 3))
+        return GameState(Position(board, sideToMove, rights, enPassantTarget?.let(::square), 3))
     }
 
     private fun move(from: String, to: String): Move = Move(square(from), square(to))

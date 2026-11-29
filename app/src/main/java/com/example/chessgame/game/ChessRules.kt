@@ -22,8 +22,22 @@ object ChessRules {
         }
     }
 
-    /** Returns the original state when the move is illegal. */
+    internal fun outcome(position: Position): GameOutcome {
+        if (position.board.keys.any { legalMoves(position, it).isNotEmpty() }) {
+            return GameOutcome.InProgress
+        }
+
+        val sideToMove = position.sideToMove
+        return if (kingIsSafe(position.board, sideToMove)) {
+            GameOutcome.Stalemate
+        } else {
+            GameOutcome.Checkmate(sideToMove.opponent())
+        }
+    }
+
+    /** Returns the original state when the move is illegal or the game has ended. */
     fun play(state: GameState, move: Move): GameState {
+        if (state.outcome != GameOutcome.InProgress) return state
         val position = state.position
         if (move !in legalMoves(position, move.from)) return state
 

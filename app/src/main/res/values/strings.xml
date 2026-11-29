@@ -2,6 +2,9 @@
     <string name="app_name">ChessGame</string>
     <string name="white_turn">White to move</string>
     <string name="black_turn">Black to move</string>
+    <string name="white_wins_checkmate">White wins by checkmate</string>
+    <string name="black_wins_checkmate">Black wins by checkmate</string>
+    <string name="draw_stalemate">Draw by stalemate</string>
     <string name="white_piece">White</string>
     <string name="black_piece">Black</string>
     <string name="piece_pawn">pawn</string>

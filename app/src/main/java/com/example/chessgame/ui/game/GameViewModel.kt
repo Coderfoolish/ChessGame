@@ -2,6 +2,7 @@ package com.example.chessgame.ui.game
 
 import androidx.lifecycle.ViewModel
 import com.example.chessgame.game.ChessRules
+import com.example.chessgame.game.GameOutcome
 import com.example.chessgame.game.GameState
 import com.example.chessgame.game.Move
 import com.example.chessgame.game.PieceType
@@ -24,13 +25,13 @@ class GameViewModel : ViewModel() {
 
     fun onSquareTapped(square: Square) {
         val current = mutableUiState.value
-        if (current.promotionMoves.isNotEmpty()) return
+        if (current.game.outcome != GameOutcome.InProgress || current.promotionMoves.isNotEmpty()) return
         val position = current.game.position
         val movesToSquare = current.selectedMoves.filter { it.to == square }
 
         mutableUiState.value = when {
-            movesToSquare.size == 1 -> current.play(movesToSquare.single())
-            movesToSquare.isNotEmpty() -> current.copy(promotionMoves = movesToSquare)
+            movesToSquare.any { it.promotion != null } -> current.copy(promotionMoves = movesToSquare)
+            movesToSquare.isNotEmpty() -> current.play(movesToSquare.single())
             square == current.selectedSquare -> current.copy(selectedSquare = null, selectedMoves = emptyList())
             position[square]?.color == position.sideToMove -> current.copy(
                 selectedSquare = square,
