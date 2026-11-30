@@ -21,6 +21,7 @@ Ghi thay đổi đáng kể theo ngày, dùng định dạng `YYYY-MM-DD` và đ
 - Tự động hòa ở mốc 5 lần lặp, 75 nước mỗi bên hoặc khi xác định được thế cờ chết.
 - Thêm nút chơi lại và kiểm thử các luồng khai cuộc, kết thúc ván và chơi lại.
 - Lưu ván sau mỗi nước hợp lệ và cho phép tiếp tục khi mở lại ứng dụng, bao gồm quyền nhập thành, bắt tốt qua đường và dữ liệu xét hòa.
+- Thêm GitHub Actions để build, kiểm thử, phát hành APK debug theo tag và gửi tổng kết lỗi hằng ngày qua email.
 
 ## 2026-11-29
 
