@@ -1,5 +1,6 @@
 package com.example.chessgame.ui.game
 
+import com.example.chessgame.game.DrawReason
 import com.example.chessgame.game.GameOutcome
 import com.example.chessgame.game.Piece
 import com.example.chessgame.game.PieceColor
@@ -98,6 +99,36 @@ class GameViewModelTest {
 
         play("e2", "e4")
         assertSame(finished, state)
+    }
+
+    @Test
+    fun declaringAnIntendedRepetitionEndsTheGameAndReplayRestoresTheOpening() {
+        repeat(2) { cycle ->
+            play("g1", "f3")
+            play("g8", "f6")
+            play("f3", "g1")
+            if (cycle == 0) play("f6", "g8")
+        }
+        assertTrue(state.canClaimDraw)
+
+        viewModel.onDrawClaimsRequested()
+        assertTrue(state.showDrawClaims)
+        val before = state.game.position
+        viewModel.onDrawClaimSelected(state.game.drawClaims.single())
+        assertEquals(GameOutcome.Draw(DrawReason.THREEFOLD_REPETITION), state.game.outcome)
+        assertSame(before, state.game.position)
+
+        viewModel.onPlayAgain()
+        assertEquals(GameOutcome.InProgress, state.game.outcome)
+        assertEquals(32, state.game.position.board.size)
+        assertEquals(PieceColor.WHITE, state.game.position.sideToMove)
+        assertEquals(0, state.game.position.halfmoveClock)
+        assertTrue(state.game.drawClaims.isEmpty())
+        assertTrue(!state.showDrawClaims)
+        assertNull(state.selectedSquare)
+
+        play("e2", "e4")
+        assertEquals(PieceColor.BLACK, state.game.position.sideToMove)
     }
 
     private fun play(from: String, to: String) {

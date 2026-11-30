@@ -61,7 +61,7 @@ class GameScreenTest {
     }
 
     @Test
-    fun checkmateShowsWinnerAndDisablesBoard() {
+    fun checkmateShowsWinnerAndAllowsPlayingAgain() {
         tapMove("f2, White pawn", "f3, empty")
         tapMove("e7, Black pawn", "e5, empty")
         tapMove("g2, White pawn", "g4, empty")
@@ -71,6 +71,44 @@ class GameScreenTest {
         compose.onNodeWithText("White to move").assertDoesNotExist()
         compose.onNodeWithContentDescription("e2, White pawn").assertIsNotEnabled()
         compose.onNodeWithContentDescription("e4, empty").assertIsNotEnabled()
+
+        compose.onNodeWithText("Play again").performClick()
+        compose.onNodeWithText("White to move").assertIsDisplayed()
+        compose.onNodeWithContentDescription("d8, Black queen").assertIsDisplayed()
+        tapMove("e2, White pawn", "e4, empty")
+        compose.onNodeWithText("Black to move").assertIsDisplayed()
+    }
+
+    @Test
+    fun intendedMoveClaimEndsGameWithoutPlayingTheMove() {
+        knightCycle()
+        tapMove("g1, White knight", "f3, empty")
+        tapMove("g8, Black knight", "f6, empty")
+        tapMove("f3, White knight", "g1, empty")
+
+        compose.onNodeWithText("Claim draw").performClick()
+        compose.onNodeWithText("Declare f6–g8").performClick()
+        compose.onNodeWithText("Draw by threefold repetition").assertIsDisplayed()
+        compose.onNodeWithContentDescription("f6, Black knight").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("g8, empty").assertIsDisplayed()
+    }
+
+    @Test
+    fun ignoringClaimsEventuallyDrawsAutomatically() {
+        repeat(4) { knightCycle() }
+
+        compose.onNodeWithText("Automatic draw by fivefold repetition").assertIsDisplayed()
+        compose.onNodeWithText("Claim draw").assertDoesNotExist()
+        compose.onNodeWithText("Play again").performClick()
+        compose.onNodeWithText("Claim draw").assertDoesNotExist()
+        compose.onNodeWithText("White to move").assertIsDisplayed()
+    }
+
+    private fun knightCycle() {
+        tapMove("g1, White knight", "f3, empty")
+        tapMove("g8, Black knight", "f6, empty")
+        tapMove("f3, White knight", "g1, empty")
+        tapMove("f6, Black knight", "g8, empty")
     }
 
     private fun tapMove(from: String, to: String) {

@@ -11,8 +11,10 @@ object ChessRules {
     )
     private val promotions = listOf(PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT)
 
-    fun legalMoves(position: Position): List<Move> =
-        position.board.keys.flatMap { legalMoves(position, it) }
+    fun legalMoves(position: Position): List<Move> = legalMoveSequence(position).toList()
+
+    internal fun legalMoveSequence(position: Position): Sequence<Move> =
+        position.board.keys.asSequence().flatMap { legalMoves(position, it).asSequence() }
 
     fun legalMoves(position: Position, from: Square): List<Move> {
         val piece = position[from] ?: return emptyList()
@@ -22,18 +24,71 @@ object ChessRules {
         }
     }
 
-    internal fun outcome(position: Position): GameOutcome {
-        if (position.board.keys.any { legalMoves(position, it).isNotEmpty() }) {
-            return GameOutcome.InProgress
+    internal fun repetitionKey(position: Position): RepetitionKey {
+        val target = position.enPassantTarget?.takeIf { to ->
+            val pawn = Piece(position.sideToMove, PieceType.PAWN)
+            listOf(-1, 1).any { file ->
+                val from = to.offset(file, -pawn.color.forward())
+                from != null && position[from] == pawn && Move(from, to) in legalMoves(position, from)
+            }
+        }
+        return RepetitionKey(position.board, position.sideToMove, position.castlingRights, target)
+    }
+
+    internal fun outcome(state: GameState): GameOutcome {
+        val position = state.position
+        val firstMoves = legalMoveSequence(position).take(2).toList()
+        if (firstMoves.isEmpty()) {
+            val sideToMove = position.sideToMove
+            return if (kingIsSafe(position.board, sideToMove)) {
+                GameOutcome.Stalemate
+            } else {
+                GameOutcome.Checkmate(sideToMove.opponent())
+            }
         }
 
-        val sideToMove = position.sideToMove
-        return if (kingIsSafe(position.board, sideToMove)) {
-            GameOutcome.Stalemate
-        } else {
-            GameOutcome.Checkmate(sideToMove.opponent())
+        return when {
+            DeadPosition.isProven(position, firstMoves.singleOrNull()) -> GameOutcome.Draw(DrawReason.DEAD_POSITION)
+            (state.repetitionCounts[repetitionKey(position)] ?: 0) >= 5 ->
+                GameOutcome.Draw(DrawReason.FIVEFOLD_REPETITION)
+            position.halfmoveClock >= 150 -> GameOutcome.Draw(DrawReason.SEVENTY_FIVE_MOVE_RULE)
+            else -> GameOutcome.InProgress
         }
     }
+
+    internal fun drawClaims(state: GameState): List<DrawClaim> {
+        if (state.outcome != GameOutcome.InProgress) return emptyList()
+        val position = state.position
+        val canRepeat = state.repetitionCounts.values.any { it >= 2 }
+        if (!canRepeat && position.halfmoveClock < 99) return emptyList()
+
+        return buildList {
+            claimReason(state, position, canRepeat, intended = false)?.let { add(DrawClaim(it)) }
+            for (move in legalMoves(position)) {
+                val next = positionAfter(position, move)
+                claimReason(state, next, canRepeat, intended = true)?.let { add(DrawClaim(it, move)) }
+            }
+        }
+    }
+
+    private fun claimReason(
+        state: GameState,
+        position: Position,
+        canRepeat: Boolean,
+        intended: Boolean,
+    ): DrawReason? {
+        val previousOccurrencesNeeded = if (intended) 2 else 3
+        return when {
+            canRepeat && (state.repetitionCounts[repetitionKey(position)] ?: 0) >= previousOccurrencesNeeded ->
+                DrawReason.THREEFOLD_REPETITION
+            position.halfmoveClock >= 100 -> DrawReason.FIFTY_MOVE_RULE
+            else -> null
+        }
+    }
+
+    /** A verified claim ends the game before the intended move is played. */
+    fun claimDraw(state: GameState, claim: DrawClaim): GameState =
+        if (claim in state.drawClaims) GameState(state.position, state.repetitionCounts, claim.reason) else state
 
     /** Returns the original state when the move is illegal or the game has ended. */
     fun play(state: GameState, move: Move): GameState {
@@ -41,23 +96,35 @@ object ChessRules {
         val position = state.position
         if (move !in legalMoves(position, move.from)) return state
 
+        val next = positionAfter(position, move)
+        val key = repetitionKey(next)
+        val counts = if (next.halfmoveClock == 0 || next.castlingRights != position.castlingRights) {
+            mapOf(key to 1)
+        } else {
+            state.repetitionCounts + (key to ((state.repetitionCounts[key] ?: 0) + 1))
+        }
+        return GameState(next, counts)
+    }
+
+    internal fun positionAfter(position: Position, move: Move): Position {
         val piece = position.board.getValue(move.from)
         val captured = position[move.to]
         val pawnMove = piece.type == PieceType.PAWN
-        return state.copy(
-            position = Position(
-                board = boardAfter(position, move, piece),
-                sideToMove = piece.color.opponent(),
-                castlingRights = castlingRightsAfter(position, move, piece, captured),
-                enPassantTarget = if (pawnMove && abs(move.to.rank - move.from.rank) == 2) {
-                    move.from.offset(0, piece.color.forward())
-                } else {
-                    null
-                },
-                halfmoveClock = if (pawnMove || captured != null) 0 else position.halfmoveClock + 1,
-            ),
+        return Position(
+            board = boardAfter(position, move, piece),
+            sideToMove = piece.color.opponent(),
+            castlingRights = castlingRightsAfter(position, move, piece, captured),
+            enPassantTarget = if (pawnMove && abs(move.to.rank - move.from.rank) == 2) {
+                move.from.offset(0, piece.color.forward())
+            } else {
+                null
+            },
+            halfmoveClock = if (pawnMove || captured != null) 0 else position.halfmoveClock + 1,
         )
     }
+
+    internal fun isInCheck(position: Position): Boolean =
+        !kingIsSafe(position.board, position.sideToMove)
 
     private fun candidateMoves(position: Position, from: Square, piece: Piece): List<Move> =
         when (piece.type) {
@@ -226,19 +293,19 @@ object ChessRules {
         )
     }
 
-    private fun Square.offset(fileDelta: Int, rankDelta: Int): Square? {
-        val nextFile = file + fileDelta
-        val nextRank = rank + rankDelta
-        return if (nextFile in 0..7 && nextRank in 0..7) Square(nextFile, nextRank) else null
-    }
-
     private fun Piece.canBeCapturedBy(attacker: PieceColor): Boolean =
         color != attacker && type != PieceType.KING
 
-    private fun PieceColor.opponent(): PieceColor =
-        if (this == PieceColor.WHITE) PieceColor.BLACK else PieceColor.WHITE
-
-    private fun PieceColor.forward(): Int = if (this == PieceColor.WHITE) 1 else -1
-
     private fun PieceColor.homeRank(): Int = if (this == PieceColor.WHITE) 0 else 7
+}
+
+internal fun PieceColor.opponent(): PieceColor =
+    if (this == PieceColor.WHITE) PieceColor.BLACK else PieceColor.WHITE
+
+internal fun PieceColor.forward(): Int = if (this == PieceColor.WHITE) 1 else -1
+
+internal fun Square.offset(fileDelta: Int, rankDelta: Int): Square? {
+    val nextFile = file + fileDelta
+    val nextRank = rank + rankDelta
+    return if (nextFile in 0..7 && nextRank in 0..7) Square(nextFile, nextRank) else null
 }

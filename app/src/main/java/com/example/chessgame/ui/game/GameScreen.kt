@@ -11,11 +11,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +51,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.chessgame.R
+import com.example.chessgame.game.DrawClaim
+import com.example.chessgame.game.DrawReason
 import com.example.chessgame.game.GameOutcome
 import com.example.chessgame.game.Piece
 import com.example.chessgame.game.PieceColor
@@ -74,6 +80,7 @@ fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
             PieceColor.BLACK -> R.string.black_wins_checkmate
         }
         GameOutcome.Stalemate -> R.string.draw_stalemate
+        is GameOutcome.Draw -> outcome.reason.label
     }
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -94,6 +101,27 @@ fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
                 ChessBoard(state, viewModel::onSquareTapped, boardSize)
             }
         }
+        if (state.game.outcome != GameOutcome.InProgress) {
+            Button(onClick = viewModel::onPlayAgain, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.play_again))
+            }
+        } else if (state.game.drawClaims.isNotEmpty()) {
+            Button(
+                onClick = viewModel::onDrawClaimsRequested,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                enabled = state.canClaimDraw,
+            ) {
+                Text(stringResource(R.string.claim_draw))
+            }
+        }
+    }
+
+    if (state.showDrawClaims) {
+        DrawClaimDialog(
+            claims = state.game.drawClaims,
+            onClaim = viewModel::onDrawClaimSelected,
+            onDismiss = viewModel::onDrawClaimsDismissed,
+        )
     }
 
     if (state.promotionMoves.isNotEmpty()) {
@@ -122,6 +150,60 @@ fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
         )
     }
 }
+
+@Composable
+private fun DrawClaimDialog(
+    claims: List<DrawClaim>,
+    onClaim: (DrawClaim) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.claim_draw)) },
+        text = {
+            LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
+                item { Text(stringResource(R.string.claim_draw_instructions)) }
+                items(claims) { claim ->
+                    val move = claim.intendedMove
+                    val description = when {
+                        move == null -> stringResource(R.string.claim_current_position)
+                        move.promotion == null -> stringResource(
+                            R.string.claim_intended_move, move.from.notation, move.to.notation,
+                        )
+                        else -> stringResource(
+                            R.string.claim_intended_promotion,
+                            move.from.notation,
+                            move.to.notation,
+                            stringResource(move.promotion.label),
+                        )
+                    }
+                    TextButton(onClick = { onClaim(claim) }, modifier = Modifier.fillMaxWidth()) {
+                        Column {
+                            Text(description)
+                            Text(stringResource(claim.reason.label), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
+}
+
+private val Square.notation: String get() = "${'a' + file}${rank + 1}"
+
+@get:StringRes
+private val DrawReason.label: Int
+    get() = when (this) {
+        DrawReason.DEAD_POSITION -> R.string.draw_dead_position
+        DrawReason.THREEFOLD_REPETITION -> R.string.draw_threefold_repetition
+        DrawReason.FIFTY_MOVE_RULE -> R.string.draw_fifty_move_rule
+        DrawReason.FIVEFOLD_REPETITION -> R.string.draw_fivefold_repetition
+        DrawReason.SEVENTY_FIVE_MOVE_RULE -> R.string.draw_seventy_five_move_rule
+    }
 
 @Composable
 private fun ChessBoard(state: GameUiState, onSquareTapped: (Square) -> Unit, size: Dp) {
@@ -167,7 +249,7 @@ private fun BoardCell(
 ) {
     val file = ('a' + square.file).toString()
     val rank = (square.rank + 1).toString()
-    val coordinates = file + rank
+    val coordinates = square.notation
     val description = if (piece == null) {
         stringResource(R.string.empty_square_description, coordinates)
     } else {

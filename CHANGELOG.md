@@ -13,6 +13,14 @@ Ghi thay đổi đáng kể theo ngày, dùng định dạng `YYYY-MM-DD` và đ
 - Thêm bàn cờ tương tác cho hai người chơi chung thiết bị, chỉ báo lượt, ô được chọn, đích hợp lệ và hộp thoại phong cấp.
 - Thêm kiểm thử ViewModel và kiểm thử Compose cho luồng chạm và đổi lượt.
 
+## 2026-11-30
+
+### Thêm mới
+
+- Thêm yêu cầu hòa theo thế hiện tại hoặc nước dự định ở mốc 3 lần lặp và 50 nước mỗi bên.
+- Tự động hòa ở mốc 5 lần lặp, 75 nước mỗi bên hoặc khi xác định được thế cờ chết.
+- Thêm nút chơi lại và kiểm thử các luồng khai cuộc, kết thúc ván và chơi lại.
+
 ## 2026-11-29
 
 ### Thêm mới

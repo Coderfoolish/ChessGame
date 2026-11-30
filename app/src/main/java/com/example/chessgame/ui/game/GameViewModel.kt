@@ -2,6 +2,7 @@ package com.example.chessgame.ui.game
 
 import androidx.lifecycle.ViewModel
 import com.example.chessgame.game.ChessRules
+import com.example.chessgame.game.DrawClaim
 import com.example.chessgame.game.GameOutcome
 import com.example.chessgame.game.GameState
 import com.example.chessgame.game.Move
@@ -15,7 +16,9 @@ data class GameUiState(
     val selectedSquare: Square? = null,
     val selectedMoves: List<Move> = emptyList(),
     val promotionMoves: List<Move> = emptyList(),
+    val showDrawClaims: Boolean = false,
 ) {
+    val canClaimDraw: Boolean get() = selectedSquare == null && game.drawClaims.isNotEmpty()
     val legalTargets: Set<Square> = selectedMoves.mapTo(mutableSetOf()) { it.to }
 }
 
@@ -25,7 +28,9 @@ class GameViewModel : ViewModel() {
 
     fun onSquareTapped(square: Square) {
         val current = mutableUiState.value
-        if (current.game.outcome != GameOutcome.InProgress || current.promotionMoves.isNotEmpty()) return
+        if (current.game.outcome != GameOutcome.InProgress ||
+            current.promotionMoves.isNotEmpty() || current.showDrawClaims
+        ) return
         val position = current.game.position
         val movesToSquare = current.selectedMoves.filter { it.to == square }
 
@@ -50,6 +55,29 @@ class GameViewModel : ViewModel() {
     fun onPromotionDismissed() {
         val current = mutableUiState.value
         mutableUiState.value = current.copy(promotionMoves = emptyList())
+    }
+
+    fun onDrawClaimsRequested() {
+        val current = mutableUiState.value
+        if (current.canClaimDraw) mutableUiState.value = current.copy(showDrawClaims = true)
+    }
+
+    fun onDrawClaimsDismissed() {
+        val current = mutableUiState.value
+        mutableUiState.value = current.copy(showDrawClaims = false)
+    }
+
+    fun onDrawClaimSelected(claim: DrawClaim) {
+        val current = mutableUiState.value
+        if (!current.showDrawClaims) return
+        val game = ChessRules.claimDraw(current.game, claim)
+        if (game !== current.game) mutableUiState.value = GameUiState(game = game)
+    }
+
+    fun onPlayAgain() {
+        if (mutableUiState.value.game.outcome != GameOutcome.InProgress) {
+            mutableUiState.value = GameUiState()
+        }
     }
 
     private fun GameUiState.play(move: Move): GameUiState = GameUiState(game = ChessRules.play(game, move))

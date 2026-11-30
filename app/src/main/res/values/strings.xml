@@ -5,6 +5,17 @@
     <string name="white_wins_checkmate">White wins by checkmate</string>
     <string name="black_wins_checkmate">Black wins by checkmate</string>
     <string name="draw_stalemate">Draw by stalemate</string>
+    <string name="draw_dead_position">Draw by dead position</string>
+    <string name="draw_threefold_repetition">Draw by threefold repetition</string>
+    <string name="draw_fifty_move_rule">Draw by the 50-move rule</string>
+    <string name="draw_fivefold_repetition">Automatic draw by fivefold repetition</string>
+    <string name="draw_seventy_five_move_rule">Automatic draw by the 75-move rule</string>
+    <string name="play_again">Play again</string>
+    <string name="claim_draw">Claim draw</string>
+    <string name="claim_draw_instructions">Claim for the current position or declare a qualifying move. A declared move is left unplayed.</string>
+    <string name="claim_current_position">Claim for the current position</string>
+    <string name="claim_intended_move">Declare %1$s–%2$s</string>
+    <string name="claim_intended_promotion">Declare %1$s–%2$s, promote to %3$s</string>
     <string name="white_piece">White</string>
     <string name="black_piece">Black</string>
     <string name="piece_pawn">pawn</string>

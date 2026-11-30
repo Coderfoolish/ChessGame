@@ -170,7 +170,124 @@ class ChessRulesTest {
 
         assertEquals(GameOutcome.InProgress, start.outcome)
         assertEquals(GameOutcome.Stalemate, queen.outcome)
-        assertEquals(GameOutcome.InProgress, knight.outcome)
+        assertEquals(GameOutcome.Draw(DrawReason.DEAD_POSITION), knight.outcome)
+    }
+
+    @Test
+    fun threefoldCanBeClaimedBeforeTheMoveOrAfterThePositionAppears() {
+        val beforeThird = knightShuffle(7)
+        val intendedMove = move("f6", "g8")
+        val intended = DrawClaim(DrawReason.THREEFOLD_REPETITION, intendedMove)
+
+        assertEquals(GameOutcome.InProgress, beforeThird.outcome)
+        assertEquals(listOf(intended), beforeThird.drawClaims)
+        assertSame(beforeThird, ChessRules.claimDraw(beforeThird, DrawClaim(DrawReason.FIFTY_MOVE_RULE)))
+
+        val declared = ChessRules.claimDraw(beforeThird, intended)
+        assertEquals(GameOutcome.Draw(DrawReason.THREEFOLD_REPETITION), declared.outcome)
+        assertSame(beforeThird.position, declared.position)
+        assertSame(declared, ChessRules.play(declared, intendedMove))
+
+        val third = ChessRules.play(beforeThird, intendedMove)
+        assertEquals(GameOutcome.InProgress, third.outcome)
+        val current = third.drawClaims.single { it.intendedMove == null }
+        assertEquals(DrawReason.THREEFOLD_REPETITION, current.reason)
+        assertEquals(GameOutcome.Draw(current.reason), ChessRules.claimDraw(third, current).outcome)
+    }
+
+    @Test
+    fun fivefoldIsAutomaticAndCountsTheStartingPosition() {
+        assertEquals(GameOutcome.InProgress, knightShuffle(15).outcome)
+        val fifth = knightShuffle(16)
+        assertEquals(GameOutcome.Draw(DrawReason.FIVEFOLD_REPETITION), fifth.outcome)
+        assertTrue(fifth.drawClaims.isEmpty())
+        assertSame(fifth, ChessRules.play(fifth, move("e2", "e4")))
+    }
+
+    @Test
+    fun repetitionKeyIncludesTurnCastlingRightsAndOnlyLegalEnPassant() {
+        val pieces = arrayOf("e1" to "K", "h1" to "R", "e5" to "P", "d5" to "p", "a8" to "k")
+        fun key(game: GameState) = ChessRules.repetitionKey(game.position)
+        val plain = key(state(*pieces))
+        assertFalse(plain == key(state(*pieces, sideToMove = PieceColor.BLACK)))
+        assertFalse(plain == key(state(*pieces, rights = CastlingRights(true, false, false, false))))
+        assertFalse(plain == key(state(*pieces, enPassantTarget = "d6")))
+        assertEquals(
+            key(state(*pieces, "e8" to "r")),
+            key(state(*pieces, "e8" to "r", enPassantTarget = "d6")),
+        )
+    }
+
+    @Test
+    fun fiftyMoveClaimUsesBothPliesAndExcludesPawnMovesAndCaptures() {
+        val start = state("e1" to "K", "a1" to "R", "h8" to "k", "b2" to "P", "a3" to "p", halfmoveClock = 99)
+        val quiet = DrawClaim(DrawReason.FIFTY_MOVE_RULE, move("a1", "a2"))
+        assertTrue(quiet in start.drawClaims)
+        assertFalse(start.drawClaims.any { it.intendedMove in setOf(null, move("a1", "a3"), move("b2", "b3")) })
+        assertEquals(0, ChessRules.play(start, move("a1", "a3")).position.halfmoveClock)
+        assertEquals(0, ChessRules.play(start, move("b2", "b3")).position.halfmoveClock)
+        assertSame(start.position, ChessRules.claimDraw(start, quiet).position)
+
+        val reached = ChessRules.play(start, requireNotNull(quiet.intendedMove))
+        assertEquals(100, reached.position.halfmoveClock)
+        assertEquals(GameOutcome.InProgress, reached.outcome)
+        val current = reached.drawClaims.single { it.intendedMove == null }
+        assertEquals(GameOutcome.Draw(DrawReason.FIFTY_MOVE_RULE), ChessRules.claimDraw(reached, current).outcome)
+    }
+
+    @Test
+    fun seventyFiveMovesEndAutomaticallyButCheckmateTakesPrecedence() {
+        val quiet = state("e1" to "K", "a1" to "R", "h8" to "k", halfmoveClock = 149)
+        val mate = state("c6" to "K", "b6" to "Q", "a8" to "k", halfmoveClock = 149)
+
+        assertEquals(GameOutcome.InProgress, quiet.outcome)
+        assertEquals(
+            GameOutcome.Draw(DrawReason.SEVENTY_FIVE_MOVE_RULE),
+            ChessRules.play(quiet, move("a1", "a2")).outcome,
+        )
+        assertEquals(GameOutcome.Checkmate(PieceColor.WHITE), ChessRules.play(mate, move("b6", "b7")).outcome)
+    }
+
+    @Test
+    fun deadMaterialEndsTheGameAndCooperativeMateMaterialDoesNot() {
+        val dead = GameOutcome.Draw(DrawReason.DEAD_POSITION)
+        val kings = arrayOf("e1" to "K", "a8" to "k")
+        assertEquals(dead, state(*kings).outcome)
+        assertEquals(dead, state(*kings, "c1" to "B", "f8" to "b").outcome)
+        assertEquals(GameOutcome.InProgress, state(*kings, "c1" to "B", "c8" to "b").outcome)
+        assertEquals(GameOutcome.InProgress, state(*kings, "b1" to "N", "g1" to "N").outcome)
+
+        val capture = state(*kings, "g1" to "N", "f3" to "b")
+        assertEquals(dead, ChessRules.play(capture, move("g1", "f3")).outcome)
+    }
+
+    @Test
+    fun lockedPawnBarrierCanBeDeadEvenWithBothKingsAbleToMove() {
+        val wall = ('a'..'h').flatMapIndexed { file, name ->
+            val whiteRank = if (file % 2 == 0) 4 else 5
+            listOf("$name$whiteRank" to "P", "$name${whiteRank + 1}" to "p")
+        }
+        val blocked = state("a1" to "K", "h8" to "k", *wall.toTypedArray())
+        val open = state("a1" to "K", "h8" to "k", *wall.dropLast(1).toTypedArray())
+
+        assertTrue(ChessRules.legalMoves(blocked.position).isNotEmpty())
+        assertEquals(GameOutcome.Draw(DrawReason.DEAD_POSITION), blocked.outcome)
+        assertEquals(GameOutcome.InProgress, open.outcome)
+    }
+
+    @Test
+    fun aForcedCaptureThatLeavesBareKingsIsAlreadyDead() {
+        val start = state("c7" to "K", "a7" to "R", "a8" to "k", sideToMove = PieceColor.BLACK)
+
+        assertEquals(listOf(move("a8", "a7")), ChessRules.legalMoves(start.position))
+        assertEquals(GameOutcome.Draw(DrawReason.DEAD_POSITION), start.outcome)
+    }
+
+    private fun knightShuffle(plies: Int): GameState {
+        val cycle = listOf(move("g1", "f3"), move("g8", "f6"), move("f3", "g1"), move("f6", "g8"))
+        return (0 until plies).fold(GameState.initial()) { game, ply ->
+            ChessRules.play(game, cycle[ply % cycle.size])
+        }
     }
 
     private fun state(
@@ -178,6 +295,7 @@ class ChessRulesTest {
         rights: CastlingRights = CastlingRights(false, false, false, false),
         enPassantTarget: String? = null,
         sideToMove: PieceColor = PieceColor.WHITE,
+        halfmoveClock: Int = 3,
     ): GameState {
         val board = pieces.associate { (location, symbol) ->
             val color = if (symbol.single().isUpperCase()) PieceColor.WHITE else PieceColor.BLACK
@@ -192,7 +310,7 @@ class ChessRulesTest {
             }
             square(location) to Piece(color, type)
         }
-        return GameState(Position(board, sideToMove, rights, enPassantTarget?.let(::square), 3))
+        return GameState(Position(board, sideToMove, rights, enPassantTarget?.let(::square), halfmoveClock))
     }
 
     private fun move(from: String, to: String): Move = Move(square(from), square(to))

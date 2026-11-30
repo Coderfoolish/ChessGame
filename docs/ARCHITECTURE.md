@@ -12,7 +12,7 @@ ChessGame có một module Android Application là `:app`, khai báo trong [sett
 | Package | Thành phần và trách nhiệm |
 |---|---|
 | `ui/game` | `GameScreen` và `ChessBoard` hiển thị bàn cờ, lượt đi hoặc kết quả, ô được chọn và các ô đích hợp lệ. `GameViewModel` nhận thao tác chọn ô và phong cấp, rồi phát `GameUiState` qua `StateFlow`. |
-| `game` | `Position` chứa bàn cờ, bên tới lượt, quyền nhập thành, ô đích bắt tốt qua đường và bộ đếm nửa nước. `GameState` giữ thế cờ hiện tại và kết quả suy ra từ thế cờ. Package dùng Kotlin thuần để kiểm thử trên JVM. |
+| `game` | `Position` chứa bàn cờ, bên tới lượt, quyền nhập thành, ô đích bắt tốt qua đường và bộ đếm nửa nước. `GameState` giữ thế cờ hiện tại, số lần xuất hiện của từng thế cờ và kết quả. `DeadPosition` kiểm tra các thế có thể chứng minh rằng không bên nào chiếu hết được. Package dùng Kotlin thuần để kiểm thử trên JVM. |
 | `data/game` | Bổ sung khi triển khai lưu ván. Repository lưu và phục hồi ván đang chơi, bao gồm lịch sử cần để xét lặp thế cờ sau khi mở lại ứng dụng. |
 
 ![Sơ đồ luồng dữ liệu của kiến trúc gameplay](images/mermaid-diagram.png)
@@ -25,10 +25,14 @@ ChessGame có một module Android Application là `:app`, khai báo trong [sett
 | `app/src/main/java/com/example/chessgame/ui/theme/` | Cấu hình theme, bảng màu và kiểu chữ. |
 | `app/src/main/res/` | Tài nguyên Android, gồm nhãn ứng dụng, biểu tượng và cấu hình sao lưu. |
 | `app/src/test/` | Kiểm thử JVM cho mô hình, luật cờ và thao tác chọn ô. |
-| `app/src/androidTest/` | Kiểm thử Compose cho thao tác chạm và đổi lượt trên thiết bị. |
+| `app/src/androidTest/` | Kiểm thử Compose cho đổi lượt, phong cấp, kết thúc ván, yêu cầu hòa và chơi lại trên thiết bị. |
 
 Package `game` đã có các kiểu `Square`, `Piece`, `Move`, `Position` và `GameState`. Gọi `GameState.initial()` để tạo thế cờ chuẩn với 32 quân và Trắng đi trước. Kiểm thử JVM đối chiếu cả 64 ô và dữ liệu đi kèm thế cờ ban đầu.
 
 `ChessRules.legalMoves()` sinh nước đi cho bên tới lượt, kiểm tra vật cản và mô phỏng bàn cờ để loại các nước khiến vua bị chiếu. `ChessRules.play()` tạo trạng thái mới và đổi lượt khi nước đi hợp lệ. Bộ luật xử lý nhập thành, bắt tốt qua đường và phong cấp. Khi bên tới lượt hết nước hợp lệ, vua bị chiếu dẫn đến chiếu hết và phần thắng thuộc về đối thủ. Vua an toàn dẫn đến hòa hết nước. `ChessRules.play()` giữ nguyên trạng thái khi nước đi sai hoặc ván đã kết thúc.
 
-`MainActivity` giữ `GameViewModel` qua các lần đổi cấu hình. `GameScreen` theo dõi trạng thái theo lifecycle. Hai người chơi trên cùng thiết bị bằng cách lần lượt chọn quân của bên tới lượt rồi chạm ô đích được tô. Khi tốt tới hàng cuối, ViewModel chờ người chơi chọn hậu, xe, tượng hoặc mã trước khi đi quân và đổi lượt. Khi ván kết thúc, màn hình thay chỉ báo lượt bằng kết quả và vô hiệu hóa các ô trên bàn cờ. Lưu ván và lịch sử thuộc các bước tiếp theo. Xem [Hướng phát triển gameplay](GAMEPLAY_DESIGN.md) để biết luồng xử lý dự kiến.
+`MainActivity` giữ `GameViewModel` qua các lần đổi cấu hình. `GameScreen` theo dõi trạng thái theo lifecycle. Hai người chơi trên cùng thiết bị bằng cách lần lượt chọn quân của bên tới lượt rồi chạm ô đích được tô. Khi tốt tới hàng cuối, ViewModel chờ người chơi chọn hậu, xe, tượng hoặc mã trước khi đi quân và đổi lượt. Khi ván kết thúc, màn hình thay chỉ báo lượt bằng kết quả và vô hiệu hóa các ô trên bàn cờ. Nút chơi lại tạo thế khai cuộc với lượt Trắng và khởi tạo lại bộ đếm cùng lịch sử lặp thế. Lưu ván qua lần mở ứng dụng thuộc bước tiếp theo.
+
+Theo [Luật FIDE, Điều 5.2 và Điều 9](https://handbook.fide.com/chapter/E012023), yêu cầu hòa hợp lệ ở lần thứ ba hoặc sau 50 nước mỗi bên không đi tốt hay bắt quân. Bên tới lượt có thể yêu cầu theo thế hiện tại hoặc khai báo nước hợp lệ sẽ đạt ngưỡng. Ứng dụng giữ nguyên bàn cờ khi chấp nhận nước khai báo. Lần thứ năm và mốc 75 nước mỗi bên tự động kết thúc ván, với chiếu hết được ưu tiên ở mốc 75 nước. Khi so thế lặp, bộ luật đối chiếu quân và ô, bên tới lượt, quyền nhập thành và khả năng bắt tốt qua đường hợp lệ.
+
+Bộ nhận diện thế cờ chết chứng minh các trường hợp thiếu quân, tường tốt bị khóa vĩnh viễn, và một số chuỗi nước bắt buộc. Bộ nhận diện có thể bỏ sót thế cờ chết phức tạp cần phân tích nhiều nhánh. Xem [Hướng phát triển gameplay](GAMEPLAY_DESIGN.md) để biết luồng xử lý dự kiến.
