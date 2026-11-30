@@ -27,7 +27,7 @@ internal data class RepetitionKey(
 class GameState internal constructor(
     val position: Position,
     internal val repetitionCounts: Map<RepetitionKey, Int>,
-    claimedDraw: DrawReason? = null,
+    internal val claimedDraw: DrawReason? = null,
 ) {
     constructor(position: Position) : this(position, mapOf(ChessRules.repetitionKey(position) to 1))
 

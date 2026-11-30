@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,6 +71,19 @@ private val BlackPiece = Color(0xFF201C19)
 @Composable
 fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    when (state.storageStatus) {
+        GameStorageStatus.LOADING -> {
+            Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return
+        }
+        GameStorageStatus.LOAD_FAILED -> {
+            SavedGameLoadError(viewModel::onRetryLoad, viewModel::onStartNewGame, modifier)
+            return
+        }
+        else -> Unit
+    }
     val status = when (val outcome = state.game.outcome) {
         GameOutcome.InProgress -> when (state.game.position.sideToMove) {
             PieceColor.WHITE -> R.string.white_turn
@@ -87,7 +101,7 @@ fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(status),
+            text = stringResource(if (state.storageStatus == GameStorageStatus.SAVING) R.string.saving_game else status),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
@@ -101,8 +115,23 @@ fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
                 ChessBoard(state, viewModel::onSquareTapped, boardSize)
             }
         }
-        if (state.game.outcome != GameOutcome.InProgress) {
-            Button(onClick = viewModel::onPlayAgain, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        if (state.storageStatus == GameStorageStatus.SAVE_FAILED) {
+            Text(
+                text = stringResource(R.string.save_game_failed),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        if (state.storageStatus == GameStorageStatus.AWAITING_CONTINUE) {
+            Button(onClick = viewModel::onContinue, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.continue_game))
+            }
+        } else if (state.game.outcome != GameOutcome.InProgress) {
+            Button(
+                onClick = viewModel::onPlayAgain,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                enabled = state.boardReady,
+            ) {
                 Text(stringResource(R.string.play_again))
             }
         } else if (state.game.drawClaims.isNotEmpty()) {
@@ -148,6 +177,19 @@ fun GameScreen(viewModel: GameViewModel, modifier: Modifier = Modifier) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun SavedGameLoadError(onRetry: () -> Unit, onStartNewGame: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.load_game_failed), style = MaterialTheme.typography.headlineSmall)
+        Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+        TextButton(onClick = onStartNewGame) { Text(stringResource(R.string.start_new_game)) }
     }
 }
 
@@ -208,7 +250,7 @@ private val DrawReason.label: Int
 @Composable
 private fun ChessBoard(state: GameUiState, onSquareTapped: (Square) -> Unit, size: Dp) {
     val cellSize = size / 8
-    val enabled = state.game.outcome == GameOutcome.InProgress
+    val enabled = state.boardReady && state.game.outcome == GameOutcome.InProgress
     Surface(
         modifier = Modifier.size(size),
         shape = RoundedCornerShape(6.dp),

@@ -20,6 +20,7 @@ Ghi thay đổi đáng kể theo ngày, dùng định dạng `YYYY-MM-DD` và đ
 - Thêm yêu cầu hòa theo thế hiện tại hoặc nước dự định ở mốc 3 lần lặp và 50 nước mỗi bên.
 - Tự động hòa ở mốc 5 lần lặp, 75 nước mỗi bên hoặc khi xác định được thế cờ chết.
 - Thêm nút chơi lại và kiểm thử các luồng khai cuộc, kết thúc ván và chơi lại.
+- Lưu ván sau mỗi nước hợp lệ và cho phép tiếp tục khi mở lại ứng dụng, bao gồm quyền nhập thành, bắt tốt qua đường và dữ liệu xét hòa.
 
 ## 2026-11-29
 

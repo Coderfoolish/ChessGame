@@ -1,5 +1,6 @@
 package com.example.chessgame
 
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -12,15 +13,25 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import com.example.chessgame.data.game.GameRepository
+import com.example.chessgame.game.ChessRules
+import com.example.chessgame.game.GameState
+import com.example.chessgame.game.Move
+import com.example.chessgame.game.Square
+import com.example.chessgame.ui.game.GameScreen
+import com.example.chessgame.ui.game.GameViewModel
+import com.example.chessgame.ui.theme.ChessGameTheme
+import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 
 class GameScreenTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun playersAlternateByTappingHighlightedDestinations() {
+        showGame()
         compose.onNodeWithText("White to move").assertIsDisplayed()
         compose.onNodeWithContentDescription("e2, White pawn").performTouchInput { click() }.assertIsSelected()
 
@@ -41,6 +52,7 @@ class GameScreenTest {
 
     @Test
     fun promotionShowsFourChoicesAndPlacesTheChosenPiece() {
+        showGame()
         tapMove("a2, White pawn", "a4, empty")
         tapMove("h7, Black pawn", "h5, empty")
         tapMove("a4, White pawn", "a5, empty")
@@ -62,6 +74,7 @@ class GameScreenTest {
 
     @Test
     fun checkmateShowsWinnerAndAllowsPlayingAgain() {
+        showGame()
         tapMove("f2, White pawn", "f3, empty")
         tapMove("e7, Black pawn", "e5, empty")
         tapMove("g2, White pawn", "g4, empty")
@@ -81,6 +94,7 @@ class GameScreenTest {
 
     @Test
     fun intendedMoveClaimEndsGameWithoutPlayingTheMove() {
+        showGame()
         knightCycle()
         tapMove("g1, White knight", "f3, empty")
         tapMove("g8, Black knight", "f6, empty")
@@ -95,6 +109,7 @@ class GameScreenTest {
 
     @Test
     fun ignoringClaimsEventuallyDrawsAutomatically() {
+        showGame()
         repeat(4) { knightCycle() }
 
         compose.onNodeWithText("Automatic draw by fivefold repetition").assertIsDisplayed()
@@ -102,6 +117,30 @@ class GameScreenTest {
         compose.onNodeWithText("Play again").performClick()
         compose.onNodeWithText("Claim draw").assertDoesNotExist()
         compose.onNodeWithText("White to move").assertIsDisplayed()
+    }
+
+    @Test
+    fun savedGameRequiresContinueBeforeTheNextMove() {
+        val saved = ChessRules.play(GameState.initial(), Move(Square(4, 1), Square(4, 3)))
+        showGame(saved)
+
+        compose.onNodeWithContentDescription("e4, White pawn").assertIsNotEnabled()
+        compose.onNodeWithText("Continue game").performClick()
+        compose.onNodeWithText("Black to move").assertIsDisplayed()
+        tapMove("e7, Black pawn", "e5, empty")
+        compose.onNodeWithContentDescription("e5, Black pawn").assertIsDisplayed()
+        compose.onNodeWithText("White to move").assertIsDisplayed()
+    }
+
+    private fun showGame(saved: GameState? = null) {
+        val repository = object : GameRepository {
+            override fun load(): GameState? = saved
+            override fun save(game: GameState) = Unit
+        }
+        val viewModel = GameViewModel(repository, Dispatchers.Main.immediate)
+        compose.setContent {
+            ChessGameTheme { GameScreen(viewModel) }
+        }
     }
 
     private fun knightCycle() {

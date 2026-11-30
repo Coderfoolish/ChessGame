@@ -11,6 +11,12 @@
     <string name="draw_fivefold_repetition">Automatic draw by fivefold repetition</string>
     <string name="draw_seventy_five_move_rule">Automatic draw by the 75-move rule</string>
     <string name="play_again">Play again</string>
+    <string name="continue_game">Continue game</string>
+    <string name="start_new_game">Start a new game</string>
+    <string name="try_again">Try again</string>
+    <string name="saving_game">Saving game…</string>
+    <string name="load_game_failed">Couldn’t load the saved game.</string>
+    <string name="save_game_failed">Couldn’t save the game. Try the action again.</string>
     <string name="claim_draw">Claim draw</string>
     <string name="claim_draw_instructions">Claim for the current position or declare a qualifying move. A declared move is left unplayed.</string>
     <string name="claim_current_position">Claim for the current position</string>

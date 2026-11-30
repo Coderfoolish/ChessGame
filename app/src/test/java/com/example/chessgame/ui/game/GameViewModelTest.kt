@@ -1,19 +1,31 @@
 package com.example.chessgame.ui.game
 
+import com.example.chessgame.data.game.GameRepository
+import com.example.chessgame.data.game.createTestGameRepository
 import com.example.chessgame.game.DrawReason
 import com.example.chessgame.game.GameOutcome
+import com.example.chessgame.game.GameState
 import com.example.chessgame.game.Piece
 import com.example.chessgame.game.PieceColor
 import com.example.chessgame.game.PieceType
 import com.example.chessgame.game.Square
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class GameViewModelTest {
-    private val viewModel = GameViewModel()
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val path get() = temp.root.resolve("game.bin")
+    private val viewModel by lazy { newViewModel() }
     private val state get() = viewModel.uiState.value
 
     @Test
@@ -130,6 +142,60 @@ class GameViewModelTest {
         play("e2", "e4")
         assertEquals(PieceColor.BLACK, state.game.position.sideToMove)
     }
+
+    @Test
+    fun freshViewModelRequiresContinueAndRestoresTheLastCommittedPosition() {
+        play("e2", "e4")
+        play("a7", "a6")
+        play("e4", "e5")
+        play("d7", "d5")
+        play("e5", "f6")
+
+        val reopened = newViewModel()
+        val saved = reopened.uiState.value
+        assertEquals(GameStorageStatus.AWAITING_CONTINUE, saved.storageStatus)
+        assertEquals(state.game.position.board, saved.game.position.board)
+        assertEquals(PieceColor.WHITE, saved.game.position.sideToMove)
+        assertEquals(square("d6"), saved.game.position.enPassantTarget)
+        assertNull(saved.selectedSquare)
+        reopened.onSquareTapped(square("e5"))
+        assertSame(saved, reopened.uiState.value)
+
+        reopened.onContinue()
+        reopened.onSquareTapped(square("e5"))
+        reopened.onSquareTapped(square("d6"))
+
+        val savedAgain = newViewModel().uiState.value
+        assertEquals(Piece(PieceColor.WHITE, PieceType.PAWN), savedAgain.game.position[square("d6")])
+        assertNull(savedAgain.game.position[square("d5")])
+        assertEquals(PieceColor.BLACK, savedAgain.game.position.sideToMove)
+    }
+
+    @Test
+    fun failedWriteKeepsLastPositionAndAllowsRetryingTheMove() {
+        val disk = createTestGameRepository(path)
+        var fail = true
+        val retryable = newViewModel(object : GameRepository by disk {
+            override fun save(game: GameState) {
+                if (fail) throw IOException("test write failure")
+                disk.save(game)
+            }
+        })
+
+        retryable.onSquareTapped(square("e2"))
+        retryable.onSquareTapped(square("e4"))
+        assertEquals(GameStorageStatus.SAVE_FAILED, retryable.uiState.value.storageStatus)
+        assertEquals(PieceColor.WHITE, retryable.uiState.value.game.position.sideToMove)
+        assertNull(disk.load())
+
+        fail = false
+        retryable.onSquareTapped(square("e4"))
+        assertEquals(PieceColor.BLACK, disk.load()?.position?.sideToMove)
+        assertEquals(GameStorageStatus.READY, retryable.uiState.value.storageStatus)
+    }
+
+    private fun newViewModel(repository: GameRepository = createTestGameRepository(path)) =
+        GameViewModel(repository, Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined))
 
     private fun play(from: String, to: String) {
         viewModel.onSquareTapped(square(from))
